@@ -1,0 +1,65 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "title": "Reseña de pasajero a conductor",
+    "required": ["id_recorrido", "conductor", "pasajero", "calificacion", "comentario", "estado", "votos_utiles", "fecha_creacion"],
+    "additionalProperties": false,
+    "properties": {
+      "_id": { "bsonType": ["string", "objectId"] },
+      "id_recorrido": {
+        "bsonType": "number",
+        "minimum": 1,
+        "description": "id_viaje del recorrido completado (tabla VIAJE en Oracle)"
+      },
+      "conductor": {
+        "bsonType": "object",
+        "required": ["id", "nombre", "universidad", "zona_origen"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "bsonType": "number", "minimum": 1, "description": "documento_identidad del conductor (ESTUDIANTE en Oracle)" },
+          "nombre": { "bsonType": "string", "minLength": 1 },
+          "universidad": { "bsonType": "string", "minLength": 1 },
+          "zona_origen": { "bsonType": "string", "minLength": 1 }
+        }
+      },
+      "pasajero": {
+        "bsonType": "object",
+        "required": ["id", "nombre"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "bsonType": "number", "minimum": 1, "description": "documento_identidad del pasajero (ESTUDIANTE en Oracle)" },
+          "nombre": { "bsonType": "string", "minLength": 1 }
+        }
+      },
+      "calificacion": { "bsonType": "int", "minimum": 1, "maximum": 5, "description": "Estrellas de 1 a 5 (RF1)" },
+      "comentario": { "bsonType": "string", "minLength": 1, "maxLength": 1000 },
+      "estado": { "enum": ["publicada", "eliminada", "destacada"] },
+      "votos_utiles": { "bsonType": "int", "minimum": 0 },
+      "fecha_creacion": { "bsonType": "date" },
+      "fecha_edicion": { "bsonType": ["date", "null"] },
+      "fecha_eliminacion": { "bsonType": ["date", "null"] },
+      "eliminada_por": { "bsonType": ["string", "null"], "enum": ["pasajero", "conductor", null] },
+      "respuesta": {
+        "bsonType": "object",
+        "required": ["texto", "fecha_creacion"],
+        "additionalProperties": false,
+        "properties": {
+          "texto": { "bsonType": "string", "minLength": 1, "maxLength": 500 },
+          "fecha_creacion": { "bsonType": "date" },
+          "fecha_edicion": { "bsonType": ["date", "null"] }
+        }
+      }
+    },
+    "anyOf": [
+      { "properties": { "estado": { "enum": ["publicada", "destacada"] } } },
+      {
+        "properties": {
+          "estado": { "enum": ["eliminada"] },
+          "fecha_eliminacion": { "bsonType": "date" },
+          "eliminada_por": { "enum": ["pasajero", "conductor"] }
+        },
+        "required": ["fecha_eliminacion", "eliminada_por"]
+      }
+    ]
+  }
+}

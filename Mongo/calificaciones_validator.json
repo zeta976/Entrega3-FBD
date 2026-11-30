@@ -1,0 +1,36 @@
+{
+  "$jsonSchema": {
+    "bsonType": "object",
+    "title": "Calificación de conductor a pasajero",
+    "required": ["id_recorrido", "conductor", "pasajero", "puntuacion", "fecha_creacion"],
+    "additionalProperties": false,
+    "properties": {
+      "_id": { "bsonType": ["string", "objectId"] },
+      "id_recorrido": {
+        "bsonType": "number",
+        "minimum": 1,
+        "description": "id_viaje del recorrido completado (tabla VIAJE en Oracle)"
+      },
+      "conductor": {
+        "bsonType": "object",
+        "required": ["id", "nombre"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "bsonType": "number", "minimum": 1, "description": "documento_identidad del conductor (ESTUDIANTE en Oracle)" },
+          "nombre": { "bsonType": "string", "minLength": 1 }
+        }
+      },
+      "pasajero": {
+        "bsonType": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "bsonType": "number", "minimum": 1, "description": "documento_identidad del pasajero (ESTUDIANTE en Oracle)" }
+        }
+      },
+      "puntuacion": { "bsonType": "int", "minimum": 1, "maximum": 5, "description": "Estrellas de 1 a 5 (RF6)" },
+      "comentario": { "bsonType": "string", "minLength": 1, "maxLength": 280 },
+      "fecha_creacion": { "bsonType": "date" }
+    }
+  }
+}
