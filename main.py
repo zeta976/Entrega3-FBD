@@ -71,3 +71,88 @@ def consultar_resenas(clave=Security(verificar_clave)):
             status_code=503,
             detail="Error al consultar resenas"
         )
+
+@app.get("/calificaciones")
+def consultar_calificaciones(clave=Security(verificar_clave)):
+    return {
+        "items": list(calificaciones.find({}, {"_id": 0}))
+    }
+
+
+@app.get("/historial-pasajero")
+def historial_pasajero(clave=Security(verificar_clave)):
+    return {
+        "items": list(resenas.find({}, {"_id": 0}).sort("fecha_creacion", -1))
+    }
+
+
+@app.get("/historial-conductor")
+def historial_conductor(clave=Security(verificar_clave)):
+    return {
+        "items": list(resenas.find({}, {"_id": 0}).sort("fecha_creacion", -1))
+    }
+
+
+@app.get("/rfc1")
+def top_conductores(clave=Security(verificar_clave)):
+    datos = list(resenas.aggregate([
+        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$group": {
+            "_id": "$conductor.id",
+            "conductor": {"$first": "$conductor.nombre"},
+            "zona": {"$first": "$conductor.zona_origen"},
+            "promedio": {"$avg": "$calificacion"},
+            "total_resenas": {"$sum": 1}
+        }},
+        {"$sort": {"promedio": -1}},
+        {"$limit": 10}
+    ]))
+    return {"items": datos}
+
+
+@app.get("/rfc2")
+def evolucion_reputacion(clave=Security(verificar_clave)):
+    datos = list(resenas.aggregate([
+        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$group": {
+            "_id": {
+                "conductor": "$conductor.nombre",
+                "anio": {"$year": "$fecha_creacion"},
+                "mes": {"$month": "$fecha_creacion"}
+            },
+            "promedio": {"$avg": "$calificacion"},
+            "total_resenas": {"$sum": 1}
+        }},
+        {"$sort": {"_id.anio": 1, "_id.mes": 1}}
+    ]))
+    return {"items": datos}
+
+
+@app.get("/rfc3")
+def comparativo_universidades(clave=Security(verificar_clave)):
+    datos = list(resenas.aggregate([
+        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$group": {
+            "_id": "$conductor.id",
+            "conductor": {"$first": "$conductor.nombre"},
+            "universidad": {"$first": "$conductor.universidad"},
+            "promedio": {"$avg": "$calificacion"},
+            "total_resenas": {"$sum": 1},
+            "respondidas": {"$sum": {
+                "$cond": [
+                    {"$ifNull": ["$respuesta.texto", False]},
+                    1, 0
+                ]
+            }}
+        }},
+        {"$addFields": {
+            "porcentaje_respuestas": {
+                "$multiply": [
+                    {"$divide": ["$respondidas", "$total_resenas"]},
+                    100
+                ]
+            }
+        }},
+        {"$sort": {"universidad": 1, "promedio": -1}}
+    ]))
+    return {"items": datos}
