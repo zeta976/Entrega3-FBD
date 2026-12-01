@@ -286,3 +286,32 @@ def tablero_pasajero(
         ) if recibidas else None
     }]}
 
+@app.post("/calificaciones", status_code=201)
+def registrar_calificacion(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    from pymongo.errors import DuplicateKeyError, WriteError
+
+    try:
+        datos["fecha_creacion"] = datetime.utcnow()
+
+        resultado = calificaciones.insert_one(datos)
+
+        return {
+            "mensaje": "Calificacion registrada exitosamente",
+            "id": str(resultado.inserted_id)
+        }
+
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=409,
+            detail="Ya existe una calificacion para este recorrido"
+        )
+
+    except WriteError:
+        raise HTTPException(
+            status_code=400,
+            detail="La calificacion no cumple el esquema de validacion"
+        )
+
