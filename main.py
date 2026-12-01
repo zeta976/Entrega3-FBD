@@ -1,6 +1,8 @@
+
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pymongo import MongoClient
+from datetime import datetime
 import secrets
 import os
 
@@ -72,6 +74,7 @@ def consultar_resenas(clave=Security(verificar_clave)):
             detail="Error al consultar resenas"
         )
 
+
 @app.get("/calificaciones")
 def consultar_calificaciones(clave=Security(verificar_clave)):
     return {
@@ -82,21 +85,29 @@ def consultar_calificaciones(clave=Security(verificar_clave)):
 @app.get("/historial-pasajero")
 def historial_pasajero(clave=Security(verificar_clave)):
     return {
-        "items": list(resenas.find({}, {"_id": 0}).sort("fecha_creacion", -1))
+        "items": list(
+            resenas.find({}, {"_id": 0})
+            .sort("fecha_creacion", -1)
+        )
     }
 
 
 @app.get("/historial-conductor")
 def historial_conductor(clave=Security(verificar_clave)):
     return {
-        "items": list(resenas.find({}, {"_id": 0}).sort("fecha_creacion", -1))
+        "items": list(
+            resenas.find({}, {"_id": 0})
+            .sort("fecha_creacion", -1)
+        )
     }
 
 
 @app.get("/rfc1")
 def top_conductores(clave=Security(verificar_clave)):
     datos = list(resenas.aggregate([
-        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$match": {
+            "estado": {"$in": ["publicada", "destacada"]}
+        }},
         {"$group": {
             "_id": "$conductor.id",
             "conductor": {"$first": "$conductor.nombre"},
@@ -107,13 +118,16 @@ def top_conductores(clave=Security(verificar_clave)):
         {"$sort": {"promedio": -1}},
         {"$limit": 10}
     ]))
+
     return {"items": datos}
 
 
 @app.get("/rfc2")
 def evolucion_reputacion(clave=Security(verificar_clave)):
     datos = list(resenas.aggregate([
-        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$match": {
+            "estado": {"$in": ["publicada", "destacada"]}
+        }},
         {"$group": {
             "_id": {
                 "conductor": "$conductor.nombre",
@@ -125,13 +139,16 @@ def evolucion_reputacion(clave=Security(verificar_clave)):
         }},
         {"$sort": {"_id.anio": 1, "_id.mes": 1}}
     ]))
+
     return {"items": datos}
 
 
 @app.get("/rfc3")
 def comparativo_universidades(clave=Security(verificar_clave)):
     datos = list(resenas.aggregate([
-        {"$match": {"estado": {"$in": ["publicada", "destacada"]}}},
+        {"$match": {
+            "estado": {"$in": ["publicada", "destacada"]}
+        }},
         {"$group": {
             "_id": "$conductor.id",
             "conductor": {"$first": "$conductor.nombre"},
@@ -155,4 +172,117 @@ def comparativo_universidades(clave=Security(verificar_clave)):
         }},
         {"$sort": {"universidad": 1, "promedio": -1}}
     ]))
+
     return {"items": datos}
+
+
+@app.get("/rfa1")
+def tablero_conductor(
+    conductor_id: int = 1010000001,
+    fecha_ini: datetime = datetime(2025, 1, 1),
+    fecha_fin: datetime = datetime(2027, 1, 1),
+    clave=Security(verificar_clave)
+):
+    visible = {
+        "$in": ["$estado", ["publicada", "destacada"]]
+    }
+
+    datos = list(resenas.aggregate([
+        {"$match": {
+            "conductor.id": conductor_id,
+            "fecha_creacion": {
+                "$gte": fecha_ini,
+                "$lt": fecha_fin
+            }
+        }},
+        {"$group": {
+            "_id": "$conductor.id",
+            "conductor": {"$first": "$conductor.nombre"},
+            "total_recibidas": {"$sum": 1},
+            "visibles": {
+                "$sum": {"$cond": [visible, 1, 0]}
+            },
+            "eliminadas": {"$sum": {"$cond": [
+                {"$eq": ["$estado", "eliminada"]},
+                1, 0
+            ]}},
+            "destacadas": {"$sum": {"$cond": [
+                {"$eq": ["$estado", "destacada"]},
+                1, 0
+            ]}},
+            "promedio": {"$avg": {"$cond": [
+                visible, "$calificacion", None
+            ]}},
+            "respondidas": {"$sum": {"$cond": [
+                {"$and": [
+                    visible,
+                    {"$eq": [
+                        {"$type": "$respuesta"},
+                        "object"
+                    ]}
+                ]},
+                1, 0
+            ]}}
+        }},
+        {"$addFields": {
+            "promedio": {"$round": ["$promedio", 2]},
+            "porcentaje_respuestas": {"$cond": [
+                {"$eq": ["$visibles", 0]},
+                0,
+                {"$round": [
+                    {"$multiply": [
+                        {"$divide": [
+                            "$respondidas", "$visibles"
+                        ]},
+                        100
+                    ]},
+                    2
+                ]}
+            ]}
+        }}
+    ]))
+
+    return {"items": datos}
+
+
+@app.get("/rfa2")
+def tablero_pasajero(
+    pasajero_id: int = 1020000001,
+    fecha_ini: datetime = datetime(2025, 1, 1),
+    fecha_fin: datetime = datetime(2027, 1, 1),
+    clave=Security(verificar_clave)
+):
+    filtro = {
+        "pasajero.id": pasajero_id,
+        "fecha_creacion": {
+            "$gte": fecha_ini,
+            "$lt": fecha_fin
+        }
+    }
+
+    escritas = list(resenas.find(filtro))
+    recibidas = list(calificaciones.find(filtro))
+
+    vigentes = [
+        r for r in escritas
+        if r["estado"] in ["publicada", "destacada"]
+    ]
+
+    return {"items": [{
+        "pasajero_id": pasajero_id,
+        "total_resenas_escritas": len(escritas),
+        "resenas_vigentes": len(vigentes),
+        "resenas_con_respuesta": sum(
+            1 for r in escritas if r.get("respuesta")
+        ),
+        "calificaciones_recibidas": len(recibidas),
+        "promedio_otorgado": round(
+            sum(r["calificacion"] for r in vigentes)
+            / len(vigentes), 2
+        ) if vigentes else None,
+        "promedio_recibido": round(
+            sum(r["puntuacion"] for r in recibidas)
+            / len(recibidas), 2
+        ) if recibidas else None
+    }]}
+
