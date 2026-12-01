@@ -52,3 +52,22 @@ def verificar_conexion(clave=Security(verificar_clave)):
             status_code=503,
             detail="Error de conexion con MongoDB"
         )
+
+
+@app.get("/resenas")
+def consultar_resenas(clave=Security(verificar_clave)):
+    try:
+        datos = list(
+            resenas.find(
+                {"estado": {"$in": ["publicada", "destacada"]}},
+                {"_id": 0}
+            ).limit(100)
+        )
+
+        return {"items": datos}
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Error al consultar resenas"
+        )
