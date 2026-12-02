@@ -345,3 +345,50 @@ def registrar_resena(
             status_code=400,
             detail="La resena no cumple el esquema de validacion"
         )
+
+@app.put("/resenas")
+def editar_resena(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    from pymongo.errors import WriteError
+
+    try:
+        resultado = resenas.update_one(
+            {
+                "id_recorrido": datos["id_recorrido"],
+                "pasajero.id": datos["pasajero_id"],
+                "estado": {
+                    "$in": ["publicada", "destacada"]
+                }
+            },
+            {
+                "$set": {
+                    "calificacion": datos["calificacion"],
+                    "comentario": datos["comentario"],
+                    "fecha_edicion": datetime.utcnow()
+                }
+            }
+        )
+
+        if resultado.matched_count == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Resena no encontrada"
+            )
+
+        return {
+            "mensaje": "Resena actualizada exitosamente"
+        }
+
+    except KeyError:
+        raise HTTPException(
+            status_code=400,
+            detail="Faltan datos obligatorios"
+        )
+
+    except WriteError:
+        raise HTTPException(
+            status_code=400,
+            detail="Los datos no cumplen el esquema de validacion"
+        )
