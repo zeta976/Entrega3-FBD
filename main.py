@@ -432,49 +432,37 @@ def eliminar_resena_logica(datos: dict, actor: str):
         raise HTTPException(status_code=400, detail="Los datos no cumplen el esquema de validacion")
 
 @app.put("/resenas/responder")
-def responder_resena(
-    datos: dict,
-    clave=Security(verificar_clave)
-):
+def responder_resena(datos: dict, clave=Security(verificar_clave)):
     from pymongo.errors import WriteError
 
     try:
-        resultado = resenas.update_one(
-            {
-                "id_recorrido": datos["id_recorrido"],
-                "conductor.id": datos["conductor_id"],
-                "pasajero.id": datos["pasajero_id"],
-                "estado": {"$in": ["publicada", "destacada"]},
-                "respuesta": {"$exists": False}
-            },
-            {
-                "$set": {
-                    "respuesta": {
-                        "texto": datos["texto"],
-                        "fecha_creacion": datetime.utcnow()
-                    }
-                }
-            }
-        )
-
-        if resultado.matched_count == 0:
-            raise HTTPException(
-                status_code=404,
-                detail="Resena no disponible o ya respondida"
-            )
-
-        return {
-            "mensaje": "Respuesta registrada exitosamente"
+        filtro = {
+            "id_recorrido": datos["id_recorrido"],
+            "conductor.id": datos["conductor_id"],
+            "pasajero.id": datos["pasajero_id"],
+            "estado": {"$in": ["publicada", "destacada"]}
         }
+        resultado = resenas.update_one(
+            {**filtro, "respuesta": {"$exists": False}},
+            {"$set": {"respuesta": {
+                "texto": datos["texto"],
+                "fecha_creacion": datetime.utcnow()
+            }}}
+        )
+        if resultado.matched_count > 0:
+            return {"mensaje": "Respuesta registrada exitosamente"}
 
+        resultado = resenas.update_one(
+            {**filtro, "respuesta": {"$type": "object"}},
+            {"$set": {
+                "respuesta.texto": datos["texto"],
+                "respuesta.fecha_edicion": datetime.utcnow()
+            }}
+        )
+        if resultado.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Resena no disponible")
+        return {"mensaje": "Respuesta editada exitosamente"}
     except KeyError:
-        raise HTTPException(
-            status_code=400,
-            detail="Faltan datos obligatorios"
-        )
-
+        raise HTTPException(status_code=400, detail="Faltan datos obligatorios")
     except WriteError:
-        raise HTTPException(
-            status_code=400,
-            detail="Respuesta no valida"
-        )
+        raise HTTPException(status_code=400, detail="Respuesta no valida")
