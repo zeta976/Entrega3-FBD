@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pymongo import MongoClient
@@ -393,60 +392,41 @@ def editar_resena(
             detail="Los datos no cumplen el esquema de validacion"
         )
 
-   @app.put("/resenas/eliminar-pasajero")
-def eliminar_resena_pasajero(
-    datos: dict,
-    clave=Security(verificar_clave)
-):
-    resultado = resenas.update_one(
-        {
-            "id_recorrido": datos["id_recorrido"],
-            "pasajero.id": datos["pasajero_id"],
-            "estado": {"$in": ["publicada", "destacada"]}
-        },
-        {
-            "$set": {
-                "estado": "eliminada",
-                "fecha_eliminacion": datetime.utcnow(),
-                "eliminada_por": "pasajero"
-            }
-        }
-    )
 
-    if resultado.matched_count == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="Resena no encontrada"
-        )
-
-    return {"mensaje": "Resena eliminada exitosamente"}
+@app.put("/resenas/eliminar-pasajero")
+def eliminar_resena_pasajero(datos: dict, clave=Security(verificar_clave)):
+    return eliminar_resena_logica(datos, "pasajero")
 
 
 @app.put("/resenas/eliminar-conductor")
-def eliminar_resena_conductor(
-    datos: dict,
-    clave=Security(verificar_clave)
-):
-    resultado = resenas.update_one(
-        {
+def eliminar_resena_conductor(datos: dict, clave=Security(verificar_clave)):
+    return eliminar_resena_logica(datos, "conductor")
+
+
+def eliminar_resena_logica(datos: dict, actor: str):
+    from pymongo.errors import WriteError
+
+    try:
+        filtro = {
             "id_recorrido": datos["id_recorrido"],
-            "conductor.id": datos["conductor_id"],
             "pasajero.id": datos["pasajero_id"],
             "estado": {"$in": ["publicada", "destacada"]}
-        },
-        {
-            "$set": {
+        }
+        if actor == "conductor":
+            filtro["conductor.id"] = datos["conductor_id"]
+
+        resultado = resenas.update_one(
+            filtro,
+            {"$set": {
                 "estado": "eliminada",
                 "fecha_eliminacion": datetime.utcnow(),
-                "eliminada_por": "conductor"
-            }
-        }
-    )
-
-    if resultado.matched_count == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="Resena no encontrada"
+                "eliminada_por": actor
+            }}
         )
-
-    return {"mensaje": "Resena eliminada exitosamente"}
+        if resultado.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Resena no encontrada")
+        return {"mensaje": "Resena eliminada exitosamente"}
+    except KeyError:
+        raise HTTPException(status_code=400, detail="Faltan datos obligatorios")
+    except WriteError:
+        raise HTTPException(status_code=400, detail="Los datos no cumplen el esquema de validacion")
