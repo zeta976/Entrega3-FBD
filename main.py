@@ -392,3 +392,9 @@ def editar_resena(
             status_code=400,
             detail="Los datos no cumplen el esquema de validacion"
         )
+
+    except WriteError:
+        raise HTTPException(
+            status_code=400,
+            detail="Los datos no cumplen el esquema de validacion"
+        )
