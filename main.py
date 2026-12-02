@@ -430,3 +430,51 @@ def eliminar_resena_logica(datos: dict, actor: str):
         raise HTTPException(status_code=400, detail="Faltan datos obligatorios")
     except WriteError:
         raise HTTPException(status_code=400, detail="Los datos no cumplen el esquema de validacion")
+
+@app.put("/resenas/responder")
+def responder_resena(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    from pymongo.errors import WriteError
+
+    try:
+        resultado = resenas.update_one(
+            {
+                "id_recorrido": datos["id_recorrido"],
+                "conductor.id": datos["conductor_id"],
+                "pasajero.id": datos["pasajero_id"],
+                "estado": {"$in": ["publicada", "destacada"]},
+                "respuesta": {"$exists": False}
+            },
+            {
+                "$set": {
+                    "respuesta": {
+                        "texto": datos["texto"],
+                        "fecha_creacion": datetime.utcnow()
+                    }
+                }
+            }
+        )
+
+        if resultado.matched_count == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Resena no disponible o ya respondida"
+            )
+
+        return {
+            "mensaje": "Respuesta registrada exitosamente"
+        }
+
+    except KeyError:
+        raise HTTPException(
+            status_code=400,
+            detail="Faltan datos obligatorios"
+        )
+
+    except WriteError:
+        raise HTTPException(
+            status_code=400,
+            detail="Respuesta no valida"
+        )
