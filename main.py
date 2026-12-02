@@ -315,3 +315,33 @@ def registrar_calificacion(
             detail="La calificacion no cumple el esquema de validacion"
         )
 
+@app.post("/resenas", status_code=201)
+def registrar_resena(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    from pymongo.errors import DuplicateKeyError, WriteError
+
+    try:
+        datos["fecha_creacion"] = datetime.utcnow()
+        datos["estado"] = "publicada"
+        datos["votos_utiles"] = 0
+
+        resultado = resenas.insert_one(datos)
+
+        return {
+            "mensaje": "Resena registrada exitosamente",
+            "id": str(resultado.inserted_id)
+        }
+
+    except DuplicateKeyError:
+        raise HTTPException(
+            status_code=409,
+            detail="Ya existe una resena para este recorrido y pasajero"
+        )
+
+    except WriteError:
+        raise HTTPException(
+            status_code=400,
+            detail="La resena no cumple el esquema de validacion"
+        )
