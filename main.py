@@ -393,8 +393,60 @@ def editar_resena(
             detail="Los datos no cumplen el esquema de validacion"
         )
 
-    except WriteError:
+   @app.put("/resenas/eliminar-pasajero")
+def eliminar_resena_pasajero(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    resultado = resenas.update_one(
+        {
+            "id_recorrido": datos["id_recorrido"],
+            "pasajero.id": datos["pasajero_id"],
+            "estado": {"$in": ["publicada", "destacada"]}
+        },
+        {
+            "$set": {
+                "estado": "eliminada",
+                "fecha_eliminacion": datetime.utcnow(),
+                "eliminada_por": "pasajero"
+            }
+        }
+    )
+
+    if resultado.matched_count == 0:
         raise HTTPException(
-            status_code=400,
-            detail="Los datos no cumplen el esquema de validacion"
+            status_code=404,
+            detail="Resena no encontrada"
         )
+
+    return {"mensaje": "Resena eliminada exitosamente"}
+
+
+@app.put("/resenas/eliminar-conductor")
+def eliminar_resena_conductor(
+    datos: dict,
+    clave=Security(verificar_clave)
+):
+    resultado = resenas.update_one(
+        {
+            "id_recorrido": datos["id_recorrido"],
+            "conductor.id": datos["conductor_id"],
+            "pasajero.id": datos["pasajero_id"],
+            "estado": {"$in": ["publicada", "destacada"]}
+        },
+        {
+            "$set": {
+                "estado": "eliminada",
+                "fecha_eliminacion": datetime.utcnow(),
+                "eliminada_por": "conductor"
+            }
+        }
+    )
+
+    if resultado.matched_count == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Resena no encontrada"
+        )
+
+    return {"mensaje": "Resena eliminada exitosamente"}
